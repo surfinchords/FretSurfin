@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Fretboard Studio</title>
+  <style>
+    body { font-family: system-ui, sans-serif; background: #18181b; color: #f4f4f5; display: flex; flex-direction: column; align-items: center; padding: 2rem; margin: 0; }
+    .controls { display: flex; gap: 1rem; margin-bottom: 2rem; background: #27272a; padding: 1rem 1.5rem; border-radius: 8px; }
+    select { padding: 0.5rem; border-radius: 4px; border: 1px solid #3f3f46; background: #18181b; color: white; font-size: 1rem; }
+    .fretboard-container { overflow-x: auto; max-width: 100%; background: #27272a; padding: 1.5rem; border-radius: 12px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); }
+    svg { display: block; }
+  </style>
+</head>
+<body>
+
+  <h1>🎸 Fretboard Studio</h1>
+
+  <div class="controls">
+    <div>
+      <label for="root">Tônica: </label>
+      <select id="root"></select>
+    </div>
+    <div>
+      <label for="scale">Escala: </label>
+      <select id="scale"></select>
+    </div>
+  </div>
+
+  <div class="fretboard-container">
+    <svg id="fretboard" width="1100" height="240" viewBox="0 0 1100 240"></svg>
+  </div>
+
+  <script>
+    const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+    const TUNING = [4, 11, 7, 2, 9, 4]; // E, B, G, D, A, E (de cima para baixo)
+    const FRETS = 15;
+    const INLAYS = [3, 5, 7, 9, 12, 15];
+
+    const SCALES = {
+      'Pentatônica Menor': [0, 3, 5, 7, 10],
+      'Pentatônica Maior': [0, 2, 4, 7, 9],
+      'Escala Maior (Jônio)': [0, 2, 4, 5, 7, 9, 11],
+      'Escala Menor Natural (Eólio)': [0, 2, 3, 5, 7, 8, 10],
+      'Escala Blues': [0, 3, 5, 6, 7, 10],
+      'Modo Dórico': [0, 2, 3, 5, 7, 9, 10],
+      'Modo Mixolídio': [0, 2, 4, 5, 7, 9, 10]
+    };
+
+    const rootSelect = document.getElementById('root');
+    const scaleSelect = document.getElementById('scale');
+    const svg = document.getElementById('fretboard');
+
+    // Popular menus
+    NOTES.forEach((note, i) => rootSelect.add(new Option(note, i)));
+    Object.keys(SCALES).forEach(name => scaleSelect.add(new Option(name, name)));
+    rootSelect.value = 9; // Padrão: A (Lá)
+
+    function drawFretboard() {
+      svg.innerHTML = '';
+      const rootNote = parseInt(rootSelect.value);
+      const intervals = SCALES[scaleSelect.value];
+      const activeNotes = intervals.map(interval => (rootNote + interval) % 12);
+
+      const startX = 60, fretWidth = 68, startY = 30, stringSpacing = 32;
+      const boardWidth = FRETS * fretWidth;
+      const boardHeight = (TUNING.length - 1) * stringSpacing;
+
+      // Madeira do braço
+      svg.innerHTML += `<rect x="${startX}" y="${startY}" width="${boardWidth}" height="${boardHeight}" fill="#3e2723" rx="4"/>`;
+      // Pestana (Nut)
+      svg.innerHTML += `<rect x="${startX - 6}" y="${startY}" width="6" height="${boardHeight}" fill="#e4e4e7"/>`;
+
+      // Trastes e marcações (bolinhas)
+      for (let f = 1; f <= FRETS; f++) {
+        const x = startX + f * fretWidth;
+        svg.innerHTML += `<line x1="${x}" y1="${startY}" x2="${x}" y2="${startY + boardHeight}" stroke="#a1a1aa" stroke-width="2"/>`;
+        svg.innerHTML += `<text x="${x - fretWidth/2}" y="${startY + boardHeight + 28}" fill="#a1a1aa" font-size="13" text-anchor="middle">${f}</text>`;
+
+        if (INLAYS.includes(f)) {
+          const cx = x - fretWidth / 2;
+          if (f === 12) {
+            svg.innerHTML += `<circle cx="${cx}" cy="${startY + stringSpacing * 1.5}" r="6" fill="#71717a" opacity="0.6"/>`;
+            svg.innerHTML += `<circle cx="${cx}" cy="${startY + stringSpacing * 3.5}" r="6" fill="#71717a" opacity="0.6"/>`;
+          } else {
+            svg.innerHTML += `<circle cx="${cx}" cy="${startY + boardHeight / 2}" r="6" fill="#71717a" opacity="0.6"/>`;
+          }
+        }
+      }
+
+      // Cordas e Notas
+      TUNING.forEach((openNote, stringIdx) => {
+        const y = startY + stringIdx * stringSpacing;
+        const thickness = 1 + stringIdx * 0.35;
+        svg.innerHTML += `<line x1="${startX}" y1="${y}" x2="${startX + boardWidth}" y2="${y}" stroke="#d4d4d8" stroke-width="${thickness}"/>`;
+
+        for (let f = 0; f <= FRETS; f++) {
+          const currentNote = (openNote + f) % 12;
+          if (activeNotes.includes(currentNote)) {
+            const cx = f === 0 ? startX - 22 : startX + (f * fretWidth) - (fretWidth / 2);
+            const isRoot = currentNote === rootNote;
+            const fill = isRoot ? '#ef4444' : '#3b82f6'; // Vermelho para tônica, azul para escala
+
+            svg.innerHTML += `<circle cx="${cx}" cy="${y}" r="12" fill="${fill}" stroke="#18181b" stroke-width="1.5"/>`;
+            svg.innerHTML += `<text x="${cx}" y="${y + 4}" fill="white" font-size="11" font-weight="bold" text-anchor="middle">${NOTES[currentNote]}</text>`;
+          }
+        }
+      });
+    }
+
+    rootSelect.addEventListener('change', drawFretboard);
+    scaleSelect.addEventListener('change', drawFretboard);
+    drawFretboard();
+  </script>
+</body>
+</html>
